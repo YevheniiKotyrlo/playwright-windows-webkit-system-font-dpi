@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+const system32 = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32');
 const work = mkdtempSync(join(resolve(tmpdir()), 'playwright-system-font-dpi-'));
 process.env.TEMP = work;
 process.env.TMP = work;
@@ -45,12 +46,12 @@ setTimeout(() => void stop('the run did not end within 30 minutes'), 30 * 60_000
 
 /** @param {string} step @param {string} command @param {string[]} args @param {string} [cwd] @param {number} [minutes] */
 function run(step, command, args, cwd, minutes = 10) {
+  // npm is a .cmd script on Windows, which only cmd.exe starts; every argument here is a fixed word.
   const windowsScript = process.platform === 'win32' && command === 'npm';
   try {
-    return execFileSync(windowsScript ? 'npm.cmd' : command, args, {
+    return execFileSync(windowsScript ? join(system32, 'cmd.exe') : command, windowsScript ? ['/d', '/s', '/c', command, ...args] : args, {
       cwd,
       encoding: 'utf8',
-      shell: windowsScript,
       stdio: 'pipe',
       timeout: minutes * 60_000,
       killSignal: 'SIGKILL',
@@ -139,7 +140,7 @@ public static class SystemFontMetrics {
 `;
 /** @typedef {{ dpi: number, fonts: Record<string, { height: number, face: string }> }} Metrics */
 const metrics = /** @type {{ unaware: Metrics, perMonitorV2: Metrics }} */ (
-  JSON.parse(run('reading SystemParametersInfo', 'powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', metricsReader], undefined, 2))
+  JSON.parse(run('reading SystemParametersInfo', join(system32, 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-Command', metricsReader], undefined, 2))
 );
 
 let checkout = process.env.PLAYWRIGHT_DIR;
